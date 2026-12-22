@@ -557,8 +557,8 @@ function release() { mouse.L = false; for (const k in keys) keys[k] = false; for
 const KEY = { Digit1: 'whirl', Digit2: 'leap', Digit3: 'nova', Space: 'dash', KeyQ: 'potion' }; let ptr = null;
 ov.addEventListener('pointermove', e => { if (ptr !== null && e.pointerId !== ptr) return; mouse.x = e.clientX; mouse.y = e.clientY; });
 ov.addEventListener('pointerdown', e => {
-  if (!game.on || game.pause) return; audioOn(); mouse.x = e.clientX; mouse.y = e.clientY; mouse.touch = e.pointerType !== 'mouse'; if (e.button === 2) { autoAim = false; held.cleave = true; return; } if (e.button) return; autoAim = false; ptr = e.pointerId; ov.setPointerCapture(ptr); mouse.L = true;
-  const l = labels.find(l => Math.abs(l.x - mouse.x) < l.w / 2 && Math.abs(l.y - mouse.y) < l.h / 2); if (l) { mouse.L = false; P.target = null; l.l.skip = 0; goTo(l.l.x, l.l.z); return; } P.target = hover = findHover();
+  if (!game.on || game.pause) return; audioOn(); mouse.x = e.clientX; mouse.y = e.clientY; mouse.touch = e.pointerType !== 'mouse'; if (e.button === 2) { autoAim = false; held.cleave = true; useSkill('cleave'); return; } if (e.button) return; autoAim = false; ptr = e.pointerId; ov.setPointerCapture(ptr); mouse.L = true;
+  const l = labels.find(l => Math.abs(l.x - mouse.x) < l.w / 2 && Math.abs(l.y - mouse.y) < l.h / 2); if (l) { mouse.L = false; P.target = null; l.l.skip = 0; goTo(l.l.x, l.l.z); return; } P.target = hover = findHover(); if (!P.target && P.alive && !e.shiftKey) goTo(...aim());   // 快速輕點也要能移動
 });
 addEventListener('pointerup', e => { if (e.button === 2) held.cleave = false; else if (e.pointerId === ptr) { mouse.L = false; ptr = null; } }); addEventListener('pointercancel', () => { release(); ptr = null; });
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', release);
