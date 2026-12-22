@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>灰燼墓穴</title>
+<meta name="claude:search" content="A playable dark-fantasy action RPG demo in the style of Diablo, in Traditional Chinese. The player is a barbarian who clicks to move and fight through one torch-lit 3D crypt, breaks three soul altars, collects randomly rolled loot and defeats a skeleton boss. Isometric hack and slash, ARPG, dungeon crawler, browser game, made with three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Serif+TC:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bone:#e0d3ba;--dim:#a39680;--blood:#a8181d;--ember:#ff8440;--soul:#74dbe2;--iron:#2a2523;--edge:#6b5a45;--g:118px;--s:54px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#060405;color:var(--bone);font:500 16px/1.5 "Noto Serif TC","Songti TC",serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block}
+#gl,#ov{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 42%,rgba(5,2,3,.78) 100%)}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(150,8,10,.75) 100%)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--soul);outline-offset:2px}
+.hud{position:fixed;pointer-events:none}
+.playing .title,.hide{display:none!important}
+body:not(.playing) .hud{display:none!important}
+
+#bar{left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:flex-end;filter:drop-shadow(0 6px 14px #000)}
+.globe{position:relative;width:var(--g);height:var(--g);flex:none;z-index:1}
+.globe canvas{width:100%;height:100%}
+.globe b{position:absolute;inset:0;display:grid;place-items:center;font:600 14px Cinzel,serif;text-shadow:0 0 4px #000,0 1px 2px #000}
+#mid{margin:0 -16px 6px;padding:9px 26px 8px;background:linear-gradient(#3b332e,#191412 60%,#0e0a09);border:1px solid var(--edge);border-radius:4px;box-shadow:inset 0 1px 0 #8a765a,inset 0 -10px 20px #0008}
+#slots{display:flex;gap:6px}
+.slot{pointer-events:auto;touch-action:none;position:relative;width:var(--s);height:var(--s);padding:0;border:1px solid #7d6a50;border-radius:3px;background:radial-gradient(circle at 50% 35%,#4a2f25,#150d0b);box-shadow:inset 0 0 0 2px #0b0706;overflow:hidden}
+.slot svg{position:absolute;inset:15%;width:70%;height:70%;fill:#eec9a0}
+.slot.off svg{fill:#75675a}.slot.on{border-color:var(--ember);box-shadow:inset 0 0 14px var(--ember)}
+.slot i{position:absolute;inset:0;background:rgba(4,2,2,.78);transform-origin:bottom;transform:scaleY(0)}
+.slot span{position:absolute;right:3px;bottom:0;font:600 13px/1.3 Cinzel,"Noto Serif TC",serif;text-shadow:0 0 3px #000,0 0 3px #000}
+.slot em{position:absolute;left:4px;top:0;font:800 14px/1.4 Cinzel,serif;color:#fff;text-shadow:0 0 3px #000}
+#xp{height:7px;margin-top:8px;background:#0a0706;border:1px solid #4b3f31}
+#xp div{height:100%;width:0;background:linear-gradient(#f2dc9c,#a97e32)}
+
+#tr{top:12px;right:12px;width:190px;text-align:right}
+#mini{width:190px;height:150px;border:1px solid var(--edge);border-radius:4px;background:#0a0707cc}
+#quest{margin-top:8px;font-size:14px;line-height:1.55;text-shadow:0 1px 3px #000,0 0 6px #000}
+#quest b{display:block;font-size:16px;color:#f0ddb4}
+#btns{pointer-events:auto;display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+#btns button{height:44px;padding:0 12px;font-size:14px;background:#1a1412e0;border:1px solid var(--edge);border-radius:3px}
+#btns button:hover{background:#3a2a22}
+#lv{left:14px;top:12px;font-weight:700;text-shadow:0 1px 3px #000}
+#lv b{font:800 26px Cinzel,serif;margin-left:4px}
+#boss{top:16px;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 440px));text-align:center;text-shadow:0 1px 4px #000}
+#boss b{font-size:20px;font-weight:900}
+#boss div{height:16px;border:1px solid #8c765a;background:#110909;padding:2px}
+#boss i{display:block;height:100%;background:linear-gradient(#e0332d,#6d0d10)}
+#boss span{font-size:14px;color:var(--dim)}
+#toast{left:0;right:0;top:21%;text-align:center;font-weight:900;font-size:clamp(22px,4vw,34px);text-shadow:0 2px 10px #000,0 0 26px #000;opacity:0;transition:opacity .5s}
+#toast small{display:block;font-size:16px;font-weight:500;color:var(--bone)}
+
+#bag{pointer-events:auto;right:12px;top:12px;bottom:150px;width:min(372px,calc(100vw - 24px));max-height:640px;overflow:auto;padding:14px 16px;background:linear-gradient(160deg,#2b2320,#110c0b);border:1px solid #8a7354;border-radius:4px;box-shadow:0 0 0 4px #0b0706,0 0 0 5px #4d3f30,0 20px 60px #000}
+#bag header{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:900}
+#bag header button{width:44px;height:44px;background:none;border:0;font-size:26px}
+#eq{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:4px 0 10px}
+#inv{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.it{position:relative;aspect-ratio:1;padding:0;border:1px solid #453a30;background:#0c0807;border-radius:3px}
+.it svg{position:absolute;inset:14%;width:72%;height:72%;fill:var(--c,#3c332b)}
+.it.has{border-color:var(--c);background:radial-gradient(circle,color-mix(in srgb,var(--c) 30%,#0c0807),#0c0807 75%)}
+.it.sel{outline:2px solid #fff}
+#det{min-height:172px;margin-top:10px;padding-top:8px;border-top:1px solid #4d3f30;font-size:14px;line-height:1.55}
+#det h3{margin:0;font-size:17px}
+#det .up{color:#9fd684}#det .dn{color:#f08070}#det .pw{color:#ffa35c}
+#det .row{display:flex;gap:8px;margin-top:8px}
+#det button,.big{min-height:44px;padding:0 18px;border:1px solid #b08a5a;border-radius:3px;background:linear-gradient(#8f1a1d,#4a0b0e);font-weight:700}
+#det button:hover,.big:hover{background:linear-gradient(#b92226,#650f13)}
+#det button+button,.big.alt{background:#1c1512}
+#st{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;font-size:14px;margin-bottom:10px}
+#st div{display:flex;justify-content:space-between;color:var(--dim)}#st b{color:var(--bone)}
+
+.over{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:radial-gradient(ellipse at center,#0a0405a0,#050203f2);overflow:auto}
+.over h1{margin:0;font-size:clamp(40px,7vw,52px);line-height:1.1;font-weight:900}
+.over p{margin:10px auto 20px;max-width:32em}
+.title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:20px 16px 5vh;background:linear-gradient(#06040500 30%,#060405e8 78%);overflow:auto}
+.title h1{margin:0;font-size:clamp(52px,11vw,104px);line-height:1.05;font-weight:900;letter-spacing:.08em;margin-right:-.08em;color:#ecdcc0;text-shadow:0 3px 0 #58100f,0 0 50px #c02a14,0 8px 30px #000}
+.title p{margin:10px 0 18px;text-shadow:0 1px 4px #000}
+.big{min-height:52px;padding:0 40px;font-size:19px}
+dl{display:grid;grid-template-columns:repeat(4,auto);gap:4px 12px;margin:22px 0 0;font-size:14px;text-align:left}
+dt{color:#f0ddb4;font-weight:700}dd{margin:0 14px 0 0;color:#c7b99f}
+
+@media(max-width:820px){#boss{top:auto;bottom:158px;width:min(480px,calc(100vw - 32px))}}
+@media(max-width:700px){
+:root{--g:84px;--s:46px}
+#bar{width:100%;bottom:6px;justify-content:space-between;padding:0 6px 62px}
+#mid{position:absolute;bottom:0;left:6px;right:6px;margin:0;padding:6px}
+#slots{justify-content:center}.slot[data-a=atk]{display:none}#xp{margin-top:4px;height:5px}
+#tr,#mini{width:132px}#mini{height:104px}#tr{width:170px}#mini{margin-left:auto}
+#quest{font-size:13px}#quest b{font-size:14px}
+#boss{bottom:166px}#toast{top:32%;padding:0 16px}dl{grid-template-columns:auto auto}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vig"></div><div id="hurt"></div>
+<canvas id="ov"></canvas>
+
+<div class="hud" id="lv">等級<b id="lvn">1</b></div>
+<div class="hud hide" id="boss"><b>骸骨領主 莫瓦斯</b><div><i id="bosshp"></i></div><span>墓穴的亡者之王</span></div>
+<div class="hud" id="toast" role="status"></div>
+<div class="hud" id="tr">
+  <canvas id="mini"></canvas>
+  <div id="quest"></div>
+  <div id="btns"><button id="bBag">背包 I</button><button id="bMute">聲音 開</button></div>
+</div>
+<div class="hud" id="bar">
+  <div class="globe"><canvas id="gHp"></canvas><b id="tHp"></b></div>
+  <div id="mid"><div id="slots"></div><div id="xp"><div></div></div></div>
+  <div class="globe"><canvas id="gFu"></canvas><b id="tFu"></b></div>
+</div>
+<section class="hud hide" id="bag" aria-label="背包">
+  <header>背包與裝備<button id="bClose" aria-label="關閉">×</button></header>
+  <div id="eq"></div><div id="st"></div><div id="inv"></div><div id="det"></div>
+</section>
+
+<div class="title">
+  <h1>灰燼墓穴</h1>
+  <p id="load">正在喚醒亡者…</p>
+  <button class="big" id="bStart" disabled>進入墓穴</button>
+  <dl>
+    <dt>左鍵</dt><dd>移動、攻擊、互動</dd><dt>右鍵</dt><dd>裂地斬</dd>
+    <dt>1 / 2 / 3</dt><dd>旋風斬、躍擊、怒焰</dd><dt>空白鍵</dt><dd>翻滾閃避</dd>
+    <dt>Q</dt><dd>喝治療藥水</dd><dt>I</dt><dd>背包</dd>
+    <dt>WASD</dt><dd>也可以移動</dd><dt>Shift</dt><dd>原地攻擊</dd>
+  </dl>
+</div>
+<div class="over hide" id="over"><div><h1></h1><p></p><button class="big" id="bA"></button> <button class="big alt" id="bB"></button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
